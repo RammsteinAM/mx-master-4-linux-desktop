@@ -1,7 +1,23 @@
 <RCC>
     <qresource prefix="/qml">
+        <file>qmldir</file>
+        <file>Theme.qml</file>
         <file>Main.qml</file>
-        <file>SectionFrame.qml</file>
-        <file>WaveformPicker.qml</file>
+        <file>RingPage.qml</file>
+        <file>VibrationPage.qml</file>
+        <file>ButtonPage.qml</file>
+        <file>AdvancedPage.qml</file>
+        <file>RingPreview.qml</file>
+        <file>ActionPicker.qml</file>
+        <file>SettingsPage.qml</file>
+        <file>Card.qml</file>
+        <file>SettingRow.qml</file>
+        <file>PatternRow.qml</file>
+        <file>Toggle.qml</file>
+        <file>Strength.qml</file>
+        <file>Field.qml</file>
+        <file>PushButton.qml</file>
+        <file>DesktopScroll.qml</file>
+        <file>MessageBox.qml</file>
     </qresource>
 </RCC>

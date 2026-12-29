@@ -58,10 +58,18 @@ set(MX4_CONFIG_SOURCES
     src/ConfigModel.h
     src/DaemonBridge.cpp
     src/DaemonBridge.h
+    src/ActionCatalog.cpp
+    src/ActionCatalog.h
+    ../common/RingShape.cpp
+    ../common/RingShape.h
+    ../common/ThemeSupport.cpp
+    ../common/ThemeSupport.h
     qml/qml.qrc
 )
 
 add_executable(mx4-config ${MX4_CONFIG_SOURCES})
+
+target_include_directories(mx4-config PRIVATE ../common)
 
 target_link_libraries(mx4-config PRIVATE
     Qt6::Core

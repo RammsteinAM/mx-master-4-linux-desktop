@@ -5,8 +5,11 @@
 #include <QQmlContext>
 #include <QQuickStyle>
 
+#include "ActionCatalog.h"
 #include "ConfigModel.h"
 #include "DaemonBridge.h"
+#include "RingShape.h"
+#include "ThemeSupport.h"
 
 Q_LOGGING_CATEGORY(lcMain, "mx4.config.main")
 
@@ -20,23 +23,30 @@ int main(int argc, char *argv[])
     app.setApplicationVersion(QStringLiteral("0.1.0"));
     app.setWindowIcon(QIcon::fromTheme(QStringLiteral("input-mouse")));
 
-    // QtQuick Controls 2 style. Prefer the system style on Plasma; fall back to
-    // the always-present Fusion style on LXQt / minimal setups (NO KF6 needed).
-    if (QQuickStyle::name().isEmpty()) {
-        if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE")) {
-            // org.kde.desktop blends into Plasma; if its plugin is absent Qt
-            // silently uses the default, and Fusion is our guaranteed fallback.
-            QQuickStyle::setFallbackStyle(QStringLiteral("Fusion"));
-        }
-    }
+    // The window draws its own controls on top of Basic, the one style every Qt 6
+    // install has, so it looks the same on every desktop.
+    QQuickStyle::setStyle(QStringLiteral("Basic"));
+    mx4::ensureIconTheme();
+    qmlRegisterType<mx4::RingShape>("mx4", 1, 0, "RingShape");
 
     // Backends exposed to QML. Parented to the app -> no leaks.
     auto *config = new mx4::ConfigModel(&app);
     auto *daemon = new mx4::DaemonBridge(&app);
+    auto *catalog = new mx4::ActionCatalog(&app);
 
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty(QStringLiteral("Config"), config);
     engine.rootContext()->setContextProperty(QStringLiteral("Daemon"), daemon);
+    engine.rootContext()->setContextProperty(QStringLiteral("Catalog"), catalog);
+    const bool dark = mx4::desktopIsDark();
+    engine.rootContext()->setContextProperty(QStringLiteral("DesktopDark"), dark);
+    engine.rootContext()->setContextProperty(QStringLiteral("AccentColor"),
+                                             mx4::accentColor());
+    // "icon" suits the window's background, "ring" the always dark preview.
+    engine.addImageProvider(QStringLiteral("icon"),
+                            new mx4::ThemeIconProvider(dark));
+    engine.addImageProvider(QStringLiteral("ring"),
+                            new mx4::ThemeIconProvider(/*onDark=*/true));
 
     // objectCreated(nullptr) rather than objectCreationFailed: the latter only
     // exists since Qt 6.4.

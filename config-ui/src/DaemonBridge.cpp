@@ -3,6 +3,7 @@
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusInterface>
+#include <QDBusPendingCallWatcher>
 #include <QDBusReply>
 #include <QDBusServiceWatcher>
 #include <QHash>
@@ -164,6 +165,24 @@ void DaemonBridge::setLevel(int level)
     }
     i->asyncCall(QStringLiteral("SetLevel"), level);
     qCDebug(lcBridge) << "SetLevel" << level;
+}
+
+void DaemonBridge::restart()
+{
+    if (!m_present) {
+        return; // it reads the saved settings whenever it starts
+    }
+    auto *watcher = new QDBusPendingCallWatcher(
+        iface()->asyncCall(QStringLiteral("Restart")), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this,
+            [this](QDBusPendingCallWatcher *call) {
+                if (call->isError()) {
+                    qCInfo(lcBridge) << "daemon cannot restart itself:"
+                                     << call->error().message();
+                    emit restartFailed();
+                }
+                call->deleteLater();
+            });
 }
 
 bool DaemonBridge::supportedWaveform(const QString &name) const

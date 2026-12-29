@@ -155,9 +155,12 @@ signals:
     void dirtyChanged();
     void sourcesChanged();
     void segmentsChanged();
+    // Settings reached the disk; the daemon only reads some of them at start.
+    void saved(bool daemonNeedsRestart);
 
 private:
-    void markDirty();
+    // affectsDaemon: false for what the overlay re-reads each time it opens.
+    void markDirty(bool affectsDaemon = true);
     void rebuildSourcesMirror();
     void rebuildSegmentsMirror();
     int sourceIndex(const QString &kind) const;
@@ -205,6 +208,7 @@ private:
     QVariantList m_segments; // QML mirror of m_segmentList
 
     bool m_dirty = false;
+    bool m_daemonDirty = false; // unsaved edits the daemon must restart for
 };
 
 } // namespace mx4

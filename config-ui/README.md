@@ -27,22 +27,22 @@ sections/keys are **preserved** across a save.
 
 ## UI
 
-- **Ambient haptics** — master enable, quiet-hours, debounce slider, and per-source
-  rows (enable + waveform combo + intensity slider) for notification / focus / sound.
-- **Haptics** — a global level slider, pushed live to the device via `Daemon.SetLevel`.
-- **Actions Ring trigger** — divert-panel toggle and the press waveform.
-- **Radial menu** — the center action (label / icon / command / default menu id) and a
-  full **segment list editor**: add / remove / reorder (↑ ↓), each with label, id, icon,
-  action type (`command` / `noop`) and command.
-- **Overlay** — the daemon's lazy-launch command.
+- **Ring** — a live preview; click an item (or the center) to edit it. "Choose an app
+  or action" lists the installed applications (`.desktop` files) and ready-made desktop
+  actions, or type a name, icon and command yourself. An empty command does nothing.
+- **Vibration** — pattern and strength for desktop events (notifications, switching
+  windows, sounds) and for the button and ring. **Try** plays a pattern through
+  `Daemon.PlayHaptic(name)`; patterns missing from the firmware's capability mask
+  (`Daemon.GetCapabilities`) are left out.
+- **Thumb panel** — whether this app or Solaar handles it (`divert_panel`).
+- **Advanced** — quiet mode, debounce interval, default menu id, overlay command.
 
-Every waveform combo has a **Test** button that calls `Daemon.PlayHaptic(name)` so you
-feel the buzz immediately. When the daemon is running its **capability mask** is read
-(`Daemon.GetCapabilities`) and unsupported waveforms are marked *"(not on this device)"*;
-when the daemon is absent everything is shown with a *"daemon not running"* hint and Test
-is a graceful no-op.
+Changes are kept until **Save** or **Discard**. After a save that the daemon has to know
+about, the GUI calls `Daemon.Restart()`, which restarts it in place; ring changes need no
+restart. Without a running daemon everything can still be edited and saved.
 
-A dirty-state drives **Apply** / **Revert**, with a save-on-close prompt.
+The look follows the desktop's light/dark choice and accent color on KDE, with neutral
+defaults elsewhere. It uses only the Basic Controls style, so it needs no desktop theme.
 
 ## Build
 

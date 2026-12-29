@@ -50,6 +50,10 @@ public slots:
     // Push the global haptic level to the device live (Daemon.SetLevel).
     void setLevel(int level);
 
+    // Ask the daemon to restart itself so it picks up saved settings. Emits
+    // restartFailed() if it is an older one without Restart().
+    void restart();
+
     // Is a waveform NAME supported by the firmware mask? When the mask is
     // unknown (daemon absent) returns true so nothing is greyed out wrongly.
     bool supportedWaveform(const QString &name) const;
@@ -60,6 +64,7 @@ public slots:
 signals:
     void availabilityChanged();
     void capabilitiesChanged();
+    void restartFailed();
 
 private slots:
     void onDaemonRegistered();

@@ -406,6 +406,7 @@ void ConfigModel::load()
     rebuildSegmentsMirror();
 
     m_dirty = false;
+    m_daemonDirty = false;
     emit changed();
     emit sourcesChanged();
     emit segmentsChanged();
@@ -500,14 +501,18 @@ bool ConfigModel::save()
         qCWarning(lcConfig) << "save failed writing" << path;
         return false;
     }
+    const bool restart = m_daemonDirty;
     m_dirty = false;
+    m_daemonDirty = false;
     emit dirtyChanged();
+    emit saved(restart);
     qCInfo(lcConfig) << "saved config to" << path;
     return true;
 }
 
-void ConfigModel::markDirty()
+void ConfigModel::markDirty(bool affectsDaemon)
 {
+    m_daemonDirty = m_daemonDirty || affectsDaemon;
     if (!m_dirty) {
         m_dirty = true;
         emit dirtyChanged();
@@ -588,32 +593,32 @@ void ConfigModel::setTriggerWaveform(const QString &v)
 void ConfigModel::setRingClickWaveform(const QString &v)
 {
     if (m_ringClickWaveform == v) return;
-    m_ringClickWaveform = v; markDirty(); emit changed();
+    m_ringClickWaveform = v; markDirty(false); emit changed();
 }
 void ConfigModel::setRingHoverWaveform(const QString &v)
 {
     if (m_ringHoverWaveform == v) return;
-    m_ringHoverWaveform = v; markDirty(); emit changed();
+    m_ringHoverWaveform = v; markDirty(false); emit changed();
 }
 void ConfigModel::setRingCancelWaveform(const QString &v)
 {
     if (m_ringCancelWaveform == v) return;
-    m_ringCancelWaveform = v; markDirty(); emit changed();
+    m_ringCancelWaveform = v; markDirty(false); emit changed();
 }
 void ConfigModel::setCenterCommand(const QString &v)
 {
     if (m_centerCommand == v) return;
-    m_centerCommand = v; markDirty(); emit changed();
+    m_centerCommand = v; markDirty(false); emit changed();
 }
 void ConfigModel::setCenterLabel(const QString &v)
 {
     if (m_centerLabel == v) return;
-    m_centerLabel = v; markDirty(); emit changed();
+    m_centerLabel = v; markDirty(false); emit changed();
 }
 void ConfigModel::setCenterIcon(const QString &v)
 {
     if (m_centerIcon == v) return;
-    m_centerIcon = v; markDirty(); emit changed();
+    m_centerIcon = v; markDirty(false); emit changed();
 }
 void ConfigModel::setDefaultMenu(const QString &v)
 {
@@ -670,7 +675,7 @@ void ConfigModel::addSegment()
     seg.command = QString();
     m_segmentList.push_back(seg);
     rebuildSegmentsMirror();
-    markDirty();
+    markDirty(false);
     emit segmentsChanged();
 }
 
@@ -679,7 +684,7 @@ void ConfigModel::removeSegment(int index)
     if (index < 0 || index >= m_segmentList.size()) return;
     m_segmentList.removeAt(index);
     rebuildSegmentsMirror();
-    markDirty();
+    markDirty(false);
     emit segmentsChanged();
 }
 
@@ -689,7 +694,7 @@ void ConfigModel::moveSegment(int from, int to)
     if (to < 0 || to >= m_segmentList.size() || to == from) return;
     m_segmentList.move(from, to);
     rebuildSegmentsMirror();
-    markDirty();
+    markDirty(false);
     emit segmentsChanged();
 }
 
@@ -717,7 +722,7 @@ void ConfigModel::setSegmentField(int index, const QString &field,
         return;
     }
     rebuildSegmentsMirror();
-    markDirty();
+    markDirty(false);
     emit segmentsChanged();
 }
 
