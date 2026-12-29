@@ -25,12 +25,9 @@ Rectangle {
         return m + ":" + (r < 10 ? "0" + r : r);
     }
 
-    // Dim backdrop; clicking it (outside the card) closes the panel.
-    Rectangle {
-        anchors.fill: parent
-        color: Qt.rgba(0, 0, 0, 0.30 * root.openProgress)
-        MouseArea { anchors.fill: parent; onClicked: Media.dismiss() }
-    }
+    // Clicking the transparent margin around the card closes the panel (clicks
+    // beyond this window are handled in main.cpp).
+    MouseArea { anchors.fill: parent; onClicked: Media.dismiss() }
 
     // The card.
     Rectangle {

@@ -1,9 +1,9 @@
 import QtQuick
 import QtQuick.Shapes
 
-// Root overlay surface. Translucent full-window; the ring is centered. Pointer
+// Root overlay surface. Transparent, just larger than the centered ring. Pointer
 // angle drives Radial.highlightFromAngle; release commits; Escape / outside
-// click cancels. "Radial" is the RadialController context property from C++.
+// click cancels (clicks beyond this window are handled in main.cpp). "Radial" is the RadialController context property from C++.
 Rectangle {
     id: root
     color: "transparent"
@@ -24,12 +24,6 @@ Rectangle {
         from: 0.0; to: 1.0
         duration: 180
         easing.type: Easing.OutCubic
-    }
-
-    // Soft dim backdrop so the menu reads on any wallpaper. Clicking it cancels.
-    Rectangle {
-        anchors.fill: parent
-        color: Qt.rgba(0, 0, 0, 0.28 * root.openProgress)
     }
 
     // The whole ring scales/fades in.

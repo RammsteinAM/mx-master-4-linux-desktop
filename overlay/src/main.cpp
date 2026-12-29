@@ -13,6 +13,9 @@
 #include <QScreen>
 #include <QTimer>
 
+#include <functional>
+#include <memory>
+
 #include "DaemonHaptics.h"
 #include "MenuConfig.h"
 #include "MprisController.h"
@@ -29,6 +32,7 @@ namespace {
 constexpr int kOverlaySize = 520;  // square content size for the radial ring
 constexpr int kMediaWidth = 600;   // media-controls panel window size
 constexpr int kMediaHeight = 264;
+constexpr int kFocusLossDelayMs = 50; // ignore focus flicker shorter than this
 
 // Serves freedesktop theme icons to QML as "image://theme/<icon-name>".
 // Falls back to a transparent pixmap when the icon is absent, so QML never
@@ -132,11 +136,40 @@ int main(int argc, char *argv[])
     // Helper to hide & destroy the current view (and stop the media poll).
     auto hideView = [&view, mpris]() {
         if (view) {
-            view->hide();
-            view->deleteLater();
+            // Clear `view` first: hiding also deactivates the window, and
+            // closeOnFocusLoss() must not treat that as an outside click.
+            QQuickView *closing = view;
             view = nullptr;
+            closing->hide();
+            closing->deleteLater();
         }
         mpris->suspend();
+    };
+
+    // Close `shown` when another window takes focus, i.e. on a click anywhere
+    // outside it. Armed only once it has been active, so an overlay the window
+    // manager never focuses stays up. The check is delayed to skip the brief
+    // focus flicker some window managers cause while mapping.
+    auto closeOnFocusLoss = [&view](QQuickView *shown,
+                                    std::function<void()> close) {
+        auto wasActive = std::make_shared<bool>(false);
+        QObject::connect(
+            shown, &QWindow::activeChanged, shown,
+            [&view, shown, wasActive, close = std::move(close)]() {
+                if (shown->isActive()) {
+                    *wasActive = true;
+                    return;
+                }
+                if (!*wasActive) {
+                    return;
+                }
+                QTimer::singleShot(kFocusLossDelayMs, shown,
+                                   [&view, shown, close]() {
+                    if (view == shown && !shown->isActive()) {
+                        close();
+                    }
+                });
+            });
     };
 
     // Helper to (re)show the menu for a given menu id (selects the config
@@ -155,6 +188,7 @@ int main(int argc, char *argv[])
         // unreliable / can leave the ring on the primary monitor. Placing it
         // pre-map lands it on the monitor the pointer is on.
         platform->positionForShow(view, QSize(kOverlaySize, kOverlaySize));
+        closeOnFocusLoss(view, [controller]() { controller->cancel(); });
         view->show();
         view->requestActivate();
     };
@@ -180,6 +214,7 @@ int main(int argc, char *argv[])
         }
         view = v;
         platform->positionForShow(view, QSize(kMediaWidth, kMediaHeight));
+        closeOnFocusLoss(view, [mpris]() { mpris->dismiss(); });
         view->show();
         view->requestActivate();
     };
