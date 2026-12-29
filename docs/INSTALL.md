@@ -37,7 +37,8 @@ Plasma 6 and LXQt; the core is DE-agnostic):
   disables that one source.
 - Qt6 (`Core Gui Qml Quick QuickControls2 DBus`) + **LayerShellQt** for the
   overlay and the config GUI, plus the QML runtime modules
-  (`QtQuick`, `QtQuick.Controls`, `QtQuick.Shapes`).
+  (`QtQuick`, `QtQuick.Controls`) and the Qt6 SVG plugin (`libqt6svg6` on
+  Debian/Ubuntu), without which most theme icons do not show.
 
 **Build**
 

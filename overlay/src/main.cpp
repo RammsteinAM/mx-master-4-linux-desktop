@@ -11,8 +11,11 @@
 #include <QQuickView>
 #include <QQuickWindow>
 #include <QScreen>
+#include <QSettings>
+#include <QStandardPaths>
 #include <QTimer>
 
+#include <cmath>
 #include <functional>
 #include <memory>
 
@@ -22,6 +25,7 @@
 #include "OverlayService.h"
 #include "PlatformWindow.h"
 #include "RadialController.h"
+#include "RingShape.h"
 
 Q_LOGGING_CATEGORY(lcMain, "mx4.main")
 
@@ -34,9 +38,98 @@ constexpr int kMediaWidth = 600;   // media-controls panel window size
 constexpr int kMediaHeight = 264;
 constexpr int kFocusLossDelayMs = 50; // ignore focus flicker shorter than this
 
+// Single-color dark icons (common for actions in light desktop themes) vanish on
+// the overlay's dark background: repaint those in a light color. Icons with
+// real colors or shading, and solid tiles (which would become a light block),
+// are left alone.
+QImage legibleOnDark(QImage icon)
+{
+    constexpr int kOpaque = 128;            // ignore soft edges
+    constexpr double kMaxSaturation = 0.25; // above this the icon has color
+    constexpr double kMaxSpread = 0.12;     // above this it has shading
+    constexpr double kMaxCoverage = 0.6;    // above this it is a solid tile
+    constexpr double kDark = 0.55;
+    const QColor light(0xee, 0xf0, 0xf4);
+
+    double saturation = 0, sum = 0, squares = 0;
+    int count = 0;
+    for (int y = 0; y < icon.height(); ++y) {
+        for (int x = 0; x < icon.width(); ++x) {
+            const QColor c = icon.pixelColor(x, y);
+            if (c.alpha() < kOpaque) {
+                continue;
+            }
+            const double luminance = qGray(c.rgb()) / 255.0;
+            const int high = qMax(c.red(), qMax(c.green(), c.blue()));
+            const int low = qMin(c.red(), qMin(c.green(), c.blue()));
+            saturation += (high - low) / 255.0;
+            sum += luminance;
+            squares += luminance * luminance;
+            ++count;
+        }
+    }
+    if (count == 0) {
+        return icon;
+    }
+    const double mean = sum / count;
+    const double spread = std::sqrt(qMax(0.0, squares / count - mean * mean));
+    const double coverage = double(count) / (icon.width() * icon.height());
+    if (mean > kDark || spread > kMaxSpread || coverage > kMaxCoverage
+        || saturation / count > kMaxSaturation) {
+        return icon;
+    }
+    QPainter painter(&icon);
+    painter.setCompositionMode(QPainter::CompositionMode_SourceIn);
+    painter.fillRect(icon.rect(), light);
+    return icon;
+}
+
+// A value from KDE's global settings. The generic Qt 6 build has no Plasma
+// integration on Plasma 5 desktops, so the overlay reads what it needs itself.
+QVariant kdeSetting(const QString &key)
+{
+    const QSettings kde(
+        QStandardPaths::locate(QStandardPaths::GenericConfigLocation,
+                               QStringLiteral("kdeglobals")),
+        QSettings::IniFormat);
+    return kde.value(key);
+}
+
+// The desktop's highlight color ("r,g,b" in kdeglobals), darkened if needed so
+// that white text on it stays readable.
+QColor accentColor()
+{
+    constexpr double kMaxLuminance = 0.26; // about 3.4:1 against white
+    const QStringList rgb =
+        kdeSetting(QStringLiteral("Colors:Selection/BackgroundNormal"))
+            .toStringList();
+    QColor color(0x33, 0x8c, 0xf2);
+    if (rgb.size() >= 3) {
+        color = QColor(rgb[0].toInt(), rgb[1].toInt(), rgb[2].toInt());
+    }
+    const auto linear = [](double c) { return std::pow(c, 2.2); };
+    while (0.2126 * linear(color.redF()) + 0.7152 * linear(color.greenF())
+               + 0.0722 * linear(color.blueF())
+           > kMaxLuminance) {
+        color = color.darker(104);
+    }
+    return color;
+}
+
+// Use the desktop's icon theme when Qt could not detect one itself.
+void ensureIconTheme()
+{
+    const QString current = QIcon::themeName();
+    if (!current.isEmpty() && current != QLatin1String("hicolor")) {
+        return;
+    }
+    const QString theme = kdeSetting(QStringLiteral("Icons/Theme")).toString();
+    QIcon::setThemeName(theme.isEmpty() ? QStringLiteral("breeze") : theme);
+}
+
 // Serves freedesktop theme icons to QML as "image://theme/<icon-name>".
-// Falls back to a transparent pixmap when the icon is absent, so QML never
-// shows a broken-image box and never crashes.
+// A missing icon becomes a transparent 1x1 placeholder, so QML never logs an
+// error for it and can hide the image (implicitWidth <= 1).
 class ThemeIconProvider : public QQuickImageProvider
 {
 public:
@@ -46,12 +139,15 @@ public:
     QPixmap requestPixmap(const QString &id, QSize *size,
                           const QSize &requestedSize) override
     {
+        // requestedSize is already in device pixels, hence the ratio of 1.
         const int dim = requestedSize.width() > 0 ? requestedSize.width() : 48;
-        QIcon icon = QIcon::fromTheme(id);
-        QPixmap pm = icon.isNull() ? QPixmap() : icon.pixmap(QSize(dim, dim));
+        QPixmap pm = QIcon::fromTheme(id).pixmap(QSize(dim, dim), 1.0);
         if (pm.isNull()) {
-            pm = QPixmap(dim, dim);
+            pm = QPixmap(1, 1);
             pm.fill(Qt::transparent);
+        } else {
+            pm = QPixmap::fromImage(legibleOnDark(
+                pm.toImage().convertToFormat(QImage::Format_ARGB32)));
         }
         if (size) {
             *size = pm.size();
@@ -79,6 +175,8 @@ QQuickView *makeView(QGuiApplication &app,
 
     view->rootContext()->setContextProperty(QStringLiteral("Radial"),
                                              controller);
+    view->rootContext()->setContextProperty(QStringLiteral("AccentColor"),
+                                            accentColor());
 
     // Backend-appropriate frameless/translucent/top-most setup BEFORE loading
     // the QML so the surface role is set before first map.
@@ -122,6 +220,9 @@ int main(int argc, char *argv[])
 
     const bool demo = parser.isSet(demoOpt);
     const QString cliMenuId = parser.value(menuOpt);
+
+    ensureIconTheme();
+    qmlRegisterType<RingShape>("mx4", 1, 0, "RingShape");
 
     // --- core objects (all parented to app -> no leaks) -------------------
     auto *haptics = new DaemonHaptics(&app);

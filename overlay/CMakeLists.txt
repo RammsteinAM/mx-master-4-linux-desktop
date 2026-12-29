@@ -55,6 +55,8 @@ set(MX4_SOURCES
     src/main.cpp
     src/RadialController.cpp
     src/RadialController.h
+    src/RingShape.cpp
+    src/RingShape.h
     src/DaemonHaptics.cpp
     src/DaemonHaptics.h
     src/MenuConfig.cpp

@@ -1,108 +1,56 @@
 import QtQuick
-import QtQuick.Shapes
+import QtQuick.Window
 
-// One ring segment: a filled annular wedge (Shape + PathAngleArc) plus an
-// icon and label positioned at its angular center. Highlight is animated.
+// Icon + label of one ring segment, centered on the segment's middle. The ring
+// and the moving highlight behind it are drawn by RadialMenu.
 Item {
     id: seg
-    anchors.fill: parent
 
     // --- inputs -----------------------------------------------------------
-    property real centerX: width / 2
-    property real centerY: height / 2
-    property real innerRadius: 70
-    property real outerRadius: 230
-    property real startAngle: 0   // degrees, 0 = 3 o'clock (Qt convention)
-    property real sweep: 60        // degrees
+    property real angle: 0         // middle of the segment, degrees CW from top
+    property real radius: 150      // distance of the content from the center
+    property real maxWidth: 100    // room for the label at that radius
+    property int iconSize: 34
+    property int fontSize: 13
     property bool highlighted: false
+    property color textColor: "white"
+    property color highlightedTextColor: "white"
     property string label: ""
     property string iconName: ""
 
-    // Color scheme (translucent, looks clean on transparent bg).
-    readonly property color baseColor: Qt.rgba(0.12, 0.13, 0.18, 0.82)
-    readonly property color hiColor: Qt.rgba(0.20, 0.55, 0.95, 0.92)
+    readonly property real rad: angle * Math.PI / 180.0
+    x: parent.width / 2 + radius * Math.sin(rad)
+    y: parent.height / 2 - radius * Math.cos(rad)
 
-    // Mid-angle of this wedge, used to place the icon/label.
-    readonly property real midDeg: startAngle + sweep / 2
-    readonly property real midRad: midDeg * Math.PI / 180.0
-    readonly property real labelRadius: (innerRadius + outerRadius) / 2
-
-    Shape {
-        anchors.fill: parent
-        asynchronous: false
-
-        ShapePath {
-            id: wedge
-            fillColor: seg.highlighted ? seg.hiColor : seg.baseColor
-            strokeColor: Qt.rgba(1, 1, 1, seg.highlighted ? 0.85 : 0.18)
-            strokeWidth: seg.highlighted ? 2.5 : 1.0
-            capStyle: ShapePath.RoundCap
-            joinStyle: ShapePath.RoundJoin
-
-            // Outer arc start point.
-            startX: seg.centerX + seg.outerRadius * Math.cos(seg.startAngle * Math.PI / 180)
-            startY: seg.centerY + seg.outerRadius * Math.sin(seg.startAngle * Math.PI / 180)
-
-            // Outer arc sweep.
-            PathAngleArc {
-                centerX: seg.centerX
-                centerY: seg.centerY
-                radiusX: seg.outerRadius
-                radiusY: seg.outerRadius
-                startAngle: seg.startAngle
-                sweepAngle: seg.sweep
-            }
-            // Line in to the inner radius at the end angle.
-            PathLine {
-                x: seg.centerX + seg.innerRadius * Math.cos((seg.startAngle + seg.sweep) * Math.PI / 180)
-                y: seg.centerY + seg.innerRadius * Math.sin((seg.startAngle + seg.sweep) * Math.PI / 180)
-            }
-            // Inner arc back the other way.
-            PathAngleArc {
-                centerX: seg.centerX
-                centerY: seg.centerY
-                radiusX: seg.innerRadius
-                radiusY: seg.innerRadius
-                startAngle: seg.startAngle + seg.sweep
-                sweepAngle: -seg.sweep
-            }
-            // Close back to the start.
-            PathLine {
-                x: seg.centerX + seg.outerRadius * Math.cos(seg.startAngle * Math.PI / 180)
-                y: seg.centerY + seg.outerRadius * Math.sin(seg.startAngle * Math.PI / 180)
-            }
-
-            Behavior on fillColor { ColorAnimation { duration: 120 } }
-            Behavior on strokeWidth { NumberAnimation { duration: 120 } }
-        }
-    }
-
-    // Icon + label at the wedge mid-angle.
     Column {
-        spacing: 4
-        width: 96
-        x: seg.centerX + seg.labelRadius * Math.cos(seg.midRad) - width / 2
-        y: seg.centerY + seg.labelRadius * Math.sin(seg.midRad) - height / 2
-        scale: seg.highlighted ? 1.12 : 1.0
-        Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutBack } }
+        anchors.centerIn: parent
+        width: seg.maxWidth
+        spacing: 6
+        scale: seg.highlighted ? 1.06 : 1.0
+        Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
 
         Image {
             anchors.horizontalCenter: parent.horizontalCenter
-            width: 40; height: 40
-            fillMode: Image.PreserveAspectFit
-            // Theme icon by name; missing icons resolve to nothing (no crash).
+            width: seg.iconSize; height: seg.iconSize
+            // Ask for the exact device size: a rescaled icon looks blurry.
+            sourceSize: Qt.size(width * Screen.devicePixelRatio,
+                                height * Screen.devicePixelRatio)
             source: seg.iconName.length ? ("image://theme/" + seg.iconName) : ""
-            visible: status === Image.Ready
+            // A missing icon is a 1px placeholder: hide it so the label centers.
+            visible: status === Image.Ready && implicitWidth > 1
         }
         Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: 92
+            width: parent.width
             horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.WordWrap
+            maximumLineCount: 2
             elide: Text.ElideRight
+            lineHeight: 0.95
             text: seg.label
-            color: "white"
-            font.pixelSize: 13
-            font.bold: seg.highlighted
+            color: seg.highlighted ? seg.highlightedTextColor : seg.textColor
+            font.pixelSize: seg.fontSize
+            font.weight: Font.Medium
+            Behavior on color { ColorAnimation { duration: 120 } }
         }
     }
 }
