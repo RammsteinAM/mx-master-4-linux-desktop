@@ -30,7 +30,6 @@ Item {
     Shape {
         anchors.fill: parent
         asynchronous: false
-        preferredRendererType: Shape.GeometryRenderer
 
         ShapePath {
             id: wedge

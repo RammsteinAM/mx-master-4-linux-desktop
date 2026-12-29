@@ -29,7 +29,7 @@ else()
 endif()
 
 # --- Qt6 ------------------------------------------------------------------
-find_package(Qt6 6.4 REQUIRED COMPONENTS
+find_package(Qt6 6.2 REQUIRED COMPONENTS
     Core
     Gui
     Qml
@@ -39,7 +39,11 @@ find_package(Qt6 6.4 REQUIRED COMPONENTS
 # --- LayerShellQt (Wayland layer-shell surface) ---------------------------
 # Optional at configure time: on a pure-X11 box you can still build/run the
 # X11 path. We compile the Wayland code only when the package is found.
-find_package(LayerShellQt CONFIG QUIET)
+# Distros still on Qt < 6.4 (Ubuntu 22.04) ship a Qt5-based LayerShellQt that
+# cannot be mixed into this Qt6 binary, so ignore it there.
+if(Qt6_VERSION VERSION_GREATER_EQUAL 6.4)
+    find_package(LayerShellQt CONFIG QUIET)
+endif()
 if(LayerShellQt_FOUND)
     message(STATUS "mx4-radial: LayerShellQt found, Wayland layer-shell enabled")
 else()

@@ -38,11 +38,15 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("Config"), config);
     engine.rootContext()->setContextProperty(QStringLiteral("Daemon"), daemon);
 
+    // objectCreated(nullptr) rather than objectCreationFailed: the latter only
+    // exists since Qt 6.4.
     QObject::connect(
-        &engine, &QQmlApplicationEngine::objectCreationFailed, &app,
-        []() {
-            qCCritical(lcMain) << "QML failed to load";
-            QCoreApplication::exit(1);
+        &engine, &QQmlApplicationEngine::objectCreated, &app,
+        [](QObject *object, const QUrl &) {
+            if (!object) {
+                qCCritical(lcMain) << "QML failed to load";
+                QCoreApplication::exit(1);
+            }
         },
         Qt::QueuedConnection);
 
